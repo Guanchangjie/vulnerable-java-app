@@ -1,0 +1,41 @@
+
+name: Semgrep Security Scan
+
+on:
+  push:
+    branches: ["main", "master"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  semgrep:
+    name: Semgrep Java Security Scan
+    runs-on: ubuntu-latest
+
+    container:
+      image: semgrep/semgrep
+
+    steps:
+      # 1. 获取 GitHub 仓库代码
+      - name: Checkout source code
+        uses: actions/checkout@v4
+
+      # 2. 执行 Semgrep 扫描
+      - name: Run Semgrep Scan
+        run: |
+          semgrep scan --config auto \
+            --json \
+            --output semgrep-report.json .
+
+      # 3. 保存 JSON 检测报告
+      - name: Upload Semgrep Report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: semgrep-security-report
+          path: semgrep-report.json
+          if-no-files-found: warn
+          retention-days: 30
