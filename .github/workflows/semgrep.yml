@@ -12,30 +12,138 @@ permissions:
 
 jobs:
   semgrep:
-    name: Semgrep Java Security Scan
+    name: Semgrep Security Scan
     runs-on: ubuntu-latest
 
-    container:
-      image: semgrep/semgrep
-
     steps:
-      # 1. 获取 GitHub 仓库代码
+      # 1. 拉取项目代码
       - name: Checkout source code
         uses: actions/checkout@v4
 
-      # 2. 执行 Semgrep 扫描
+      # 2. 安装 Python
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      # 3. 安装 Semgrep
+      - name: Install Semgrep
+        run: pip install semgrep
+
+      # 4. 执行 Semgrep 扫描
       - name: Run Semgrep Scan
         run: |
-          semgrep scan --config auto \
+          semgrep scan --config p/java \
             --json \
             --output semgrep-report.json .
 
-      # 3. 保存 JSON 检测报告
-      - name: Upload Semgrep Report
+      # 5. 生成 HTML 报告
+      - name: Generate HTML Report
+        if: always()
+        run: |
+          python - <<'PY'
+          import json
+          import html
+          from pathlib import Path
+          from datetime import datetime
+          from collections import Counter
+
+          report_file = Path("semgrep-report.json")
+          output_file = Path("semgrep-report.html")
+
+          if not report_file.exists():
+              print("未找到 JSON 报告，无法生成 HTML")
+              raise SystemExit(0)
+
+          with open(report_file, encoding="utf-8") as f:
+              report = json.load(f)
+
+          results = report.get("results", [])
+          errors = report.get("errors", [])
+          counts = Counter()
+          rows = []
+
+          for i, item in enumerate(results, 1):
+              extra = item.get("extra", {})
+              severity = extra.get("severity", "INFO").upper()
+              counts[severity] += 1
+
+              start = item.get("start", {})
+              end = item.get("end", {})
+
+              rows.append(f"""
+              <tr>
+                <td>{i}</td>
+                <td>{html.escape(severity)}</td>
+                <td>{html.escape(str(item.get('check_id', '')))}</td>
+                <td>{html.escape(str(item.get('path', '')))}</td>
+                <td>{start.get('line', 0)} - {end.get('line', 0)}</td>
+                <td>{html.escape(str(extra.get('message', '')))}</td>
+                <td><pre>{html.escape(str(extra.get('lines', '')))}</pre></td>
+              </tr>
+              """)
+
+          content = f"""
+          <!DOCTYPE html>
+          <html lang="zh-CN">
+          <head>
+          <meta charset="UTF-8">
+          <title>Semgrep 安全检测报告</title>
+          <style>
+          body {{ font-family: Arial, sans-serif; padding: 25px; background: #f4f6fa; }}
+          h1 {{ color: #172b4d; }}
+          .cards {{ display: flex; gap: 15px; flex-wrap: wrap; }}
+          .card {{ background: white; padding: 20px; border-radius: 8px; min-width: 130px; }}
+          table {{ width: 100%; border-collapse: collapse; background: white; }}
+          th, td {{ padding: 12px; border: 1px solid #ddd; text-align: left; }}
+          th {{ background: #172b4d; color: white; }}
+          pre {{ white-space: pre-wrap; word-break: break-all; }}
+          input {{ width: 98%; padding: 10px; margin: 15px 0; }}
+          </style>
+          </head>
+          <body>
+          <h1>Semgrep 安全检测报告</h1>
+          <p>扫描时间：{datetime.now().strftime('%Y-%m-%d %H:%M:%S')}</p>
+          <div class="cards">
+            <div class="card">漏洞总数<h2>{len(results)}</h2></div>
+            <div class="card">ERROR<h2>{counts['ERROR']}</h2></div>
+            <div class="card">WARNING<h2>{counts['WARNING']}</h2></div>
+            <div class="card">INFO<h2>{counts['INFO']}</h2></div>
+          </div>
+          <h2>漏洞详情</h2>
+          <input id="search" placeholder="搜索漏洞、文件路径、规则名称..." onkeyup="filterTable()">
+          <table id="results">
+          <thead>
+          <tr><th>序号</th><th>等级</th><th>规则</th><th>文件</th><th>行号</th><th>漏洞描述</th><th>问题代码</th></tr>
+          </thead>
+          <tbody>{''.join(rows) if rows else '<tr><td colspan="7">未发现安全问题</td></tr>'}</tbody>
+          </table>
+          <h2>扫描错误</h2>
+          <pre>{html.escape(json.dumps(errors, ensure_ascii=False, indent=2))}</pre>
+          <script>
+          function filterTable() {{
+            let value = document.getElementById('search').value.toLowerCase();
+            document.querySelectorAll('#results tbody tr').forEach(row => {{
+              row.style.display = row.innerText.toLowerCase().includes(value) ? '' : 'none';
+            }});
+          }}
+          </script>
+          </body>
+          </html>
+          """
+
+          output_file.write_text(content, encoding="utf-8")
+          print(f"HTML 报告生成成功：{output_file}")
+          PY
+
+      # 6. 上传 JSON 和 HTML 报告
+      - name: Upload Security Reports
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: semgrep-security-report
-          path: semgrep-report.json
+          name: Semgrep-Security-Reports
+          path: |
+            semgrep-report.json
+            semgrep-report.html
           if-no-files-found: warn
           retention-days: 30
