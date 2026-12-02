@@ -1,0 +1,143 @@
+
+rules:
+  # 1. Java 原生反序列化
+  - id: custom.java.insecure-object-deserialization
+    languages:
+      - java
+    severity: ERROR
+    message: 使用 ObjectInputStream.readObject() 反序列化不可信数据，可能导致反序列化漏洞。
+    metadata:
+      category: security
+      technology:
+        - java
+      cwe:
+        - "CWE-502"
+    pattern: |
+      $OIS.readObject(...)
+
+  # 2. 硬编码密码、密钥和 Token
+  - id: custom.java.hardcoded-sensitive-information
+    languages:
+      - java
+    severity: ERROR
+    message: 代码中疑似硬编码密码、API Key 或 Token，请使用安全的密钥管理方式。
+    metadata:
+      category: security
+      cwe:
+        - "CWE-798"
+    patterns:
+      - pattern-regex: '(?i)(password|passwd|secret|api[_-]?key|access[_-]?token)\s*=\s*"[^"]{4,}"'
+
+  # 3. Cookie 未启用 HttpOnly
+  - id: custom.java.cookie-httponly-disabled
+    languages:
+      - java
+    severity: WARNING
+    message: Cookie 未启用 HttpOnly，可能增加客户端脚本窃取 Cookie 的风险。
+    metadata:
+      category: security
+      cwe:
+        - "CWE-1004"
+    pattern: |
+      $COOKIE.setHttpOnly(false)
+
+  # 4. Cookie 未启用 Secure
+  - id: custom.java.cookie-secure-disabled
+    languages:
+      - java
+    severity: WARNING
+    message: Cookie 未启用 Secure，HTTPS 场景下可能导致 Cookie 通过不安全连接传输。
+    metadata:
+      category: security
+      cwe:
+        - "CWE-614"
+    pattern: |
+      $COOKIE.setSecure(false)
+
+  # 5. 使用不安全随机数
+  - id: custom.java.insecure-random
+    languages:
+      - java
+    severity: WARNING
+    message: 使用 java.util.Random 生成随机数，如果用于密码、Token 或验证码等安全场景，应使用 SecureRandom。
+    metadata:
+      category: security
+      cwe:
+        - "CWE-338"
+    pattern: |
+      new Random(...)
+
+  # 6. 敏感信息写入日志
+  - id: custom.java.sensitive-information-in-logs
+    languages:
+      - java
+    severity: WARNING
+    message: 日志输出中疑似包含密码、Token 或密钥，请避免记录敏感信息。
+    metadata:
+      category: security
+      cwe:
+        - "CWE-532"
+    patterns:
+      - pattern-either:
+          - pattern: $LOG.$METHOD(..., $SECRET, ...)
+          - pattern: $LOG.$METHOD($SECRET)
+      - metavariable-regex:
+          metavariable: $METHOD
+          regex: '^(trace|debug|info|warn|error)$'
+      - metavariable-regex:
+          metavariable: $SECRET
+          regex: '(?i).*(password|passwd|token|secret|apiKey).*'
+
+  # 7. 文件资源创建，需要检查是否正确关闭
+  - id: custom.java.possible-file-resource-leak
+    languages:
+      - java
+    severity: WARNING
+    message: 创建文件输入流后，需要确认是否通过 try-with-resources 或 finally 正确关闭资源。
+    metadata:
+      category: security
+      cwe:
+        - "CWE-772"
+    pattern-either:
+      - pattern: new FileInputStream(...)
+      - pattern: new FileOutputStream(...)
+      - pattern: new BufferedReader(...)
+      - pattern: new BufferedWriter(...)
+
+  # 8. SSRF：用户输入直接进入 URL
+  - id: custom.java.potential-ssrf
+    languages:
+      - java
+    mode: taint
+    severity: ERROR
+    message: HTTP 请求参数进入 URL 构造过程，可能导致 SSRF，请校验目标地址。
+    metadata:
+      category: security
+      cwe:
+        - "CWE-918"
+    pattern-sources:
+      - pattern: $REQ.getParameter(...)
+    pattern-sinks:
+      - pattern: new URL($DATA)
+        focus-metavariable: $DATA
+      - pattern: URI.create($DATA)
+        focus-metavariable: $DATA
+
+  # 9. 路径遍历：用户输入直接进入文件路径
+  - id: custom.java.potential-path-traversal
+    languages:
+      - java
+    mode: taint
+    severity: ERROR
+    message: HTTP 请求参数进入文件路径，可能导致路径遍历，请限制访问目录并校验路径。
+    metadata:
+      category: security
+      cwe:
+        - "CWE-22"
+    pattern-sources:
+      - pattern: $REQ.getParameter(...)
+    pattern-sinks:
+      - pattern: new File($DATA)
+        focus-metavariable: $DATA
+      - pattern: Paths.get($DATA, ...)
+        focus-metavariable: $DATA
