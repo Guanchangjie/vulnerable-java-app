@@ -30,13 +30,18 @@ jobs:
       - name: Install Semgrep
         run: pip install semgrep
 
-      # 4. 执行 Semgrep 扫描
+      # 4. 执行官方规则 + 自定义规则扫描
       - name: Run Semgrep Scan
         run: |
-          semgrep scan --config p/java \
+          semgrep scan \
+            --config=p/java \
+            --config=semgrep-rules.yml \
             --json \
-            --output semgrep-report.json .
-
+            --output=semgrep-report.json \
+            . || {
+              echo "Semgrep 扫描执行失败"
+              exit 1
+            }
       # 5. 生成 HTML 报告
       - name: Generate HTML Report
         if: always()
