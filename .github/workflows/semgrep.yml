@@ -34,6 +34,7 @@ jobs:
       - name: Run Semgrep Scan
         run: |
           semgrep scan --config p/java \
+            --verbose \
             --json \
             --output semgrep-report.json .
       # 5. 生成 HTML 报告
