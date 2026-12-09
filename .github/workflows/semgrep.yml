@@ -23,4 +23,19 @@ jobs:
       image: semgrep/semgrep
     steps:
     - uses: actions/checkout@v6
-    - run: semgrep ci
+
+    - name: Semgrep CI scan
+      run: semgrep ci --json --output semgrep-report.json
+
+    - name: Convert Semgrep report to HTML
+      if: always()
+      run: python3 semgrep_json_to_html.py
+
+    - name: Upload Semgrep reports
+      if: always()
+      uses: actions/upload-artifact@v4
+      with:
+        name: semgrep-report
+        path: |
+          semgrep-report.json
+          semgrep-report.html
