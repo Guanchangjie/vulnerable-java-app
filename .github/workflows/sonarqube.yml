@@ -33,7 +33,7 @@ jobs:
 
       # Esafenet 会加密 setup-java 生成的 toolchains.xml，Maven 无法解析，先删除
       - name: Remove encrypted Maven toolchains
-        shell: pwsh
+        shell: powershell
         run: |
           $toolchains = Join-Path $env:USERPROFILE '.m2\toolchains.xml'
           if (Test-Path $toolchains) {
@@ -45,7 +45,7 @@ jobs:
         run: mvn -B -ntp -s .github/ci-settings.xml -DskipTests package
 
       - name: SonarQube Scan
-        shell: pwsh
+        shell: powershell
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
           # 没有配置仓库变量时，默认使用本机 SonarQube
