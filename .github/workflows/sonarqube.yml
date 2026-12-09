@@ -52,6 +52,6 @@ jobs:
           SONAR_HOST_URL: ${{ vars.SONAR_HOST_URL || 'http://localhost:9000' }}
         run: |
           mvn -B -ntp -s .github/ci-settings.xml sonar:sonar `
-            -Dsonar.projectKey=vulnerable-java-app `
-            -Dsonar.host.url=$env:SONAR_HOST_URL `
-            -Dsonar.token=$env:SONAR_TOKEN
+            "-Dsonar.projectKey=vulnerable-java-app" `
+            "-Dsonar.host.url=$env:SONAR_HOST_URL" `
+            "-Dsonar.token=$env:SONAR_TOKEN"
