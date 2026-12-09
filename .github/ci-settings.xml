@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<settings xmlns="http://maven.apache.org/SETTINGS/1.0.0"
+          xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+          xsi:schemaLocation="http://maven.apache.org/SETTINGS/1.0.0 https://maven.apache.org/xsd/settings-1.0.0.xsd">
+
+  <!-- 复用本机已缓存的依赖，避免每个 job 重新下载 -->
+  <localRepository>D:\maven\repo</localRepository>
+
+  <profiles>
+    <profile>
+      <id>ci-repositories</id>
+      <repositories>
+        <!-- 内部 Nexus 缺少新版 Sonar 扫描器依赖，直连 Maven Central 补齐 -->
+        <repository>
+          <id>central-direct</id>
+          <url>https://repo.maven.apache.org/maven2</url>
+          <releases><enabled>true</enabled></releases>
+          <snapshots><enabled>false</enabled></snapshots>
+        </repository>
+        <!-- 公司内部构件仍走 Nexus -->
+        <repository>
+          <id>nexus-public-direct</id>
+          <url>http://maven.weintdata.cn/repository/maven-public/</url>
+          <releases><enabled>true</enabled></releases>
+          <snapshots><enabled>false</enabled></snapshots>
+        </repository>
+      </repositories>
+      <pluginRepositories>
+        <pluginRepository>
+          <id>central-direct-plugins</id>
+          <url>https://repo.maven.apache.org/maven2</url>
+          <releases><enabled>true</enabled></releases>
+          <snapshots><enabled>false</enabled></snapshots>
+        </pluginRepository>
+        <pluginRepository>
+          <id>nexus-public-direct-plugins</id>
+          <url>http://maven.weintdata.cn/repository/maven-public/</url>
+          <releases><enabled>true</enabled></releases>
+          <snapshots><enabled>false</enabled></snapshots>
+        </pluginRepository>
+      </pluginRepositories>
+    </profile>
+  </profiles>
+
+  <activeProfiles>
+    <activeProfile>ci-repositories</activeProfile>
+  </activeProfiles>
+</settings>
