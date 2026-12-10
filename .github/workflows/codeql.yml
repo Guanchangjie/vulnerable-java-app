@@ -45,6 +45,39 @@ jobs:
         uses: github/codeql-action/autobuild@v4
 
       - name: Perform CodeQL Analysis
+        id: codeql
         uses: github/codeql-action/analyze@v4
         with:
           category: "/language:java-kotlin"
+          output: ${{ github.workspace }}/results
+
+      # 把 SARIF 拷成固定文件名（analyze 默认写到 ../results/*.sarif，路径不稳定）
+      - name: Copy SARIF report
+        if: always()
+        run: |
+          mkdir -p reports
+          cp "${{ steps.codeql.outputs.sarif-output }}"/*.sarif ./codeql-report.sarif
+          ls -lh codeql-report.sarif
+
+      - name: Setup Python
+        if: always()
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      # SARIF -> HTML（与本地 codeql_to_html 同一脚本，源码片段取自当前 checkout）
+      - name: Convert SARIF to HTML
+        if: always()
+        run: python3 .github/scripts/codeql_sarif_to_html.py
+
+      # 上传可下载报告到本次运行的 Artifacts（与其它工作流一致：json + html + sarif）
+      - name: Upload CodeQL Reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: codeql-reports
+          path: |
+            codeql-report.sarif
+            codeql-report.html
+          if-no-files-found: warn
+          retention-days: 30
