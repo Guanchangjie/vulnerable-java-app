@@ -40,7 +40,11 @@ jobs:
             --output sca-report.html \
             sca-report.json
 
-      # 4. 上传检测报告
+      # 4. 把聚合看板注入 HTML 报告（报告右下角出现「聚合看板」按钮）
+      - name: Inject Dashboard into HTML Report
+        run: python3 .github/scripts/inject_trivy_dashboard.py sca-report.html sca-report.html
+
+      # 5. 上传检测报告
       - name: Upload Trivy Reports
         if: always()
         uses: actions/upload-artifact@v4
