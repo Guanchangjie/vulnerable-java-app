@@ -493,6 +493,28 @@
     <build>
         <sourceDirectory>${project.basedir}/src/main/java</sourceDirectory>
         <plugins>
+            <!-- 把 Semgrep-Vulnerability-Demo/ 的教学演示源码一并纳入编译，
+                 使 CodeQL 能提取这 17 个默认包文件（仅用于扫描，不改变运行包结构）。
+                 Demo 类均为默认包，无 package 声明，放在独立源码根下编译即可。 -->
+            <plugin>
+                <groupId>org.codehaus.mojo</groupId>
+                <artifactId>build-helper-maven-plugin</artifactId>
+                <version>3.6.0</version>
+                <executions>
+                    <execution>
+                        <id>add-demo-sources</id>
+                        <phase>generate-sources</phase>
+                        <goals>
+                            <goal>add-source</goal>
+                        </goals>
+                        <configuration>
+                            <sources>
+                                <source>${project.basedir}/Semgrep-Vulnerability-Demo</source>
+                            </sources>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
             <plugin>
                 <groupId>org.springframework.boot</groupId>
                 <artifactId>spring-boot-maven-plugin</artifactId>

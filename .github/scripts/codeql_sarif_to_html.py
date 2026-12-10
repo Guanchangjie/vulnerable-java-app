@@ -93,6 +93,11 @@ for r in sec_results:
     sev_counts[severity_label(sev_of(rules.get(r.get("ruleId"), {})))[0].split(" ·")[0]] += 1
 rule_counts = collections.Counter(r.get("ruleId") for r in results_sorted)
 file_counts = collections.Counter(loc_of(r)[0] for r in results_sorted)
+artifact_uris = [(a.get("location") or {}).get("uri", "") for a in (run.get("artifacts") or [])]
+java_files = sorted(u for u in artifact_uris if u.endswith(".java"))
+demo_files = [u for u in java_files if u.startswith("Semgrep-Vulnerability-Demo/")]
+app_files = sorted(u for u in java_files if u.startswith("src/main/java/"))
+other_java = [u for u in java_files if u not in demo_files and u not in app_files]
 
 CSS = """
 :root{color-scheme:light;--surface:#fff;--page:#f7f8fa;--ink:#191919;--ink2:#666;--border:#e2e4e8;--series:#257de0;--soft:#e8f1fc}
@@ -133,20 +138,21 @@ parts.append(f"""<!DOCTYPE html>
 <title>CodeQL 报告 — vulnerable-java-app</title><style>{CSS}</style></head><body><main>
 <div class="toolbar"><div class="sp"></div><button class="noprint" onclick="document.documentElement.dataset.theme=document.documentElement.dataset.theme==='dark'?'light':'dark'">浅/深主题</button><button class="noprint" onclick="window.print()">打印</button></div>
 <h1>CodeQL 扫描报告</h1>
-<p class="sub"><a href="{esc(REPO_URL)}" target="_blank" rel="noopener noreferrer">{esc(REPO_URL)}</a> · commit <span class="mono">{esc(COMMIT[:7])}</span> · Java（2 个源文件）</p>
+<p class="sub"><a href="{esc(REPO_URL)}" target="_blank" rel="noopener noreferrer">{esc(REPO_URL)}</a> · commit <span class="mono">{esc(COMMIT[:7])}</span> · Java（{len(java_files)} 个源文件：主源码 {len(app_files)} + Demo {len(demo_files)}）</p>
 """)
 
 tiles = [("告警总数", len(results)), ("安全告警", len(sec_results)), ("严重 (9.x)", sev_counts.get("严重", 0)), ("高 (7.x)", sev_counts.get("高", 0)), ("质量类", len(qual_results)), ("涉及规则", len(rule_counts))]
 parts.append('<div class="tiles">' + "".join(f'<div class="tile"><b>{esc(v)}</b><span>{esc(k)}</span></div>' for k, v in tiles) + "</div>")
 
-parts.append(f"""<div class="card note"><b>先说结论：</b>共 <b>{len(results)} 条告警</b>，其中安全类 {len(sec_results)} 条（含严重 9.x 共 {sev_counts.get('严重',0)} 条：命令注入、两处不安全反序列化；XXE 与 SSRF 为 9.1）。该项目本身就是故意写漏洞的教学应用，故命中密集属预期。另有 {len(qual_results)} 条质量类（弃用调用、资源泄漏）。源文件仅 2 个 Java 文件（<span class="mono">VulnerableController.java</span> 390 行 + <span class="mono">VulnerableApplication.java</span>），外加 <span class="mono">.github/ci-settings.xml</span> 的明文 HTTP 仓库地址 2 处。</div>""")
+hit_files_html = "、".join(f'<span class="mono">{esc(u)}</span>（{file_counts[u]} 条）' for u, _ in file_counts.most_common())
+parts.append(f"""<div class="card note"><b>先说结论：</b>共 <b>{len(results)} 条告警</b>，其中安全类 {len(sec_results)} 条（含严重 9.x 共 {sev_counts.get('严重',0)} 条）。该项目本身就是故意写漏洞的教学应用，故命中密集属预期。另有 {len(qual_results)} 条质量类。告警命中 {len(file_counts)} 个文件：{hit_files_html}。</div>""")
 
 parts.append('<h2>扫描元数据</h2><div class="card"><dl class="kv">')
 for k, v in [("仓库", REPO_URL), ("Commit", COMMIT),
              ("CodeQL 版本", (driver.get("semanticVersion") or "?") + f"（{esc(driver.get('name') or '')}）"),
              ("查询套件", "codeql/java-queries:codeql-suites/java-security-and-quality.qls"),
              ("语言", "java-kotlin（实际仅 Java，无 Kotlin 源码）"),
-             ("扫描文件", "VulnerableController.java（390 行）、VulnerableApplication.java、.github/ci-settings.xml；Semgrep-Vulnerability-Demo/ 下 17 个演示 Java 文件未被提取（expected only）"),
+             ("扫描文件", f"Java 共 {len(java_files)} 个（主源码 {len(app_files)} + Semgrep-Vulnerability-Demo/ {len(demo_files)}" + (f" + 其它 {len(other_java)}" if other_java else "") + "）：" + "、".join(java_files)),
              ("原始结果", str(SARIF))]:
     parts.append(f"<dt>{esc(k)}</dt><dd class='mono'>{esc(v)}</dd>")
 parts.append("</dl></div>")
