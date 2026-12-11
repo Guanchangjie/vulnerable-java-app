@@ -41,17 +41,17 @@ jobs:
             Write-Host "Removed $toolchains"
           }
 
-      - name: Build (skip tests)
-        run: mvn -B -ntp -s .github/ci-settings.xml -DskipTests package
-
-      - name: SonarQube Scan
+      # 必须用一次调用的 compile sonar:sonar：build-helper 的 add-source 只在当前
+      # Maven 会话里生效，单独再跑一遍 sonar:sonar 会丢失 Semgrep-Vulnerability-Demo
+      # 源码根，扫描又只剩 src/main/java 那 2 个文件（本地已验证）。
+      - name: Build and SonarQube Scan
         shell: powershell
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
           # 没有配置仓库变量时，默认使用本机 SonarQube
           SONAR_HOST_URL: ${{ vars.SONAR_HOST_URL || 'http://localhost:9000' }}
         run: |
-          mvn -B -ntp -s .github/ci-settings.xml sonar:sonar `
+          mvn -B -ntp -s .github/ci-settings.xml compile sonar:sonar `
             "-Dsonar.projectKey=vulnerable-java-app" `
             "-Dsonar.host.url=$env:SONAR_HOST_URL" `
             "-Dsonar.token=$env:SONAR_TOKEN"
